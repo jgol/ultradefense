@@ -1,0 +1,116 @@
+# Ultradefense settings. Edit, then restart the app.
+
+audio:
+  source: system         # system = everything the Mac plays (default: survived device switches and app restarts in tests; the per-app tap went silent mid-meeting on 2026-11-15) | process = only the apps below | mic = microphone
+  silence_restart_s: 20  # watchdog: if the tap feeds only zeros this long while Zoom/Teams/Webex is playing audio, the tap is rebuilt (logged as tap_restart)
+  bundle_ids:            # tapped together; apps that are not running are picked up when they start
+    - us.zoom.xos               # Zoom
+    - us.zoom.caphost           # Zoom capture host
+    - com.microsoft.teams2      # Microsoft Teams
+    - com.cisco.webexmeetingsapp
+  process_name:          # alternatively a single app name as `bin/ultradefense devices` lists it, e.g. Zoom (overrides bundle_ids)
+  exclude: []            # apps to leave out when source=system, e.g. [Music, Spotify]
+
+stt:
+  model: mlx-community/whisper-large-v3-turbo   # a local copy under models/ is used when present
+  language: en
+  partial_every_s: 0     # 0 = off. Interim transcriptions of a long question are not displayed and only delay the final one
+  min_clip_s: 1.5        # clips shorter than this ("Mm-hmm", "Okay") are not transcribed unless a follow-up could continue an exchange; each whisper pass costs ~1 s of GPU
+  slow_s: 3              # a transcription slower than this shows a warning line on the panel: the Mac is overloaded
+  max_tokens_per_s: 10   # decoder cap per second of audio (+24): a whisper repetition loop ("So close. So close. …") took 18 s on 2026-11-16; speech needs ~4-6
+  without_timestamps: true # text tokens only: 3-9% faster per call, nothing here needs timestamps
+  vocabulary:            # terms that bias transcription: names, metrics, acronyms from your praxis
+    - praxis
+    - D.Eng.
+    - 0DTE
+    - zero days to expiration
+    - SPX
+    - SPXW
+    - VIX
+    - CBOE
+    - iTransformer
+    - PatchTST
+    - participation ratio
+    - Pareto front
+    - genetic programming
+    - strongly typed genetic programming
+    - NSGA-III
+    - probability of backtest overfitting
+    - PBO
+    - probabilistic Sharpe ratio
+    - PSR
+    - deflated Sharpe ratio
+    - CVaR
+    - information coefficient
+    - JEPA
+    - Kolmogorov-Arnold network
+    - LSTM
+    - temporal fusion transformer
+    - variance risk premium
+    - implied volatility
+    - maximum favorable excursion
+    - walk-forward folds
+    - embeddings
+    - out-of-sample
+    - QuantConnect
+    - backtest
+    - hypothesis
+    - committee
+
+vad:
+  threshold: 0.5
+  min_speech_ms: 250
+  min_silence_ms: 700    # silence that ends an utterance. Lower = faster trigger, more fragments.
+  pre_roll_ms: 300
+  max_utterance_s: 45
+
+trigger:
+  mode: auto             # auto = answer questions, and remarks when enabled below | hotkey = only on hotkey or button
+  hotkey: "<cmd>+<shift>+<space>"
+  context_seconds: 90    # how much recent transcript goes with the question
+  merge_gap_s: 2.5       # utterances separated by a shorter pause are treated as one question
+  min_words: 4
+  threshold: 0.35        # question score needed to auto-answer a question-shaped utterance
+  remarks: true          # also answer committee statements about the work: those that read like a challenge, resemble a bank question (remark_bank_sim) or are strongly about the praxis (remark_relevance). Meeting procedure ("next slide", "ten minutes left") is skipped. Needs min_relevance > 0; the tap carries only the committee's audio
+  remark_relevance: 0.68 # a statement this close to the praxis is answered without challenge wording. Clean sample 2026-11-16: procedure 0.50-0.57, challenges 0.52-0.76; the rehearsal that evening showed chit-chat at 0.53-0.69 (much of it Russian, which the English embedder cannot judge), so 0.58 answered 44 statements in an hour
+  remark_bank_sim: 0.65  # a statement this similar to a bank question is answered; procedure measured up to 0.63
+  followups: true        # after an answer, a short reply ("Why?", "How so?", "Too small."), a question that points back ("and why would that be?", "what about the linear one?") or a short question that would be off-topic alone ("how did you pick five?") is answered as a follow-up to that exchange: searched with the preceding questions, answered knowing the cues already shown; the panel marks it ↳
+  followup_s: 300        # how long after an answer a follow-up can still continue it (seconds)
+  followup_max_words: 8  # a question up to this long is taken as a follow-up when it would be off-topic on its own
+  defer_while_talking: true # a transcribed piece is not answered while the speaker is still talking; the next piece carries the merged words (stops the cancel-and-restart churn seen 2026-11-16)
+  min_relevance: 0.47    # auto-answer only if the question resembles the praxis (nearest-chunk cosine); small talk measured 0.40-0.46, real questions 0.53-0.86. 0 = off; Answer now ignores it
+
+slides:
+  min_similarity: 0.50   # show "▶ Slide N" above the cues only when the best deck page matches the question at least this well (cosine). Export the deck to PDF, one slide per page, into corpus/slides/ and run ingest; "refs: Slide 12" in a notes Q&A pins that slide
+
+answer:
+  live_model: claude-opus-5-5       # first cue / full answer measured 2026-11-16 on real questions: haiku-5-5 0.5 / 1.1 s; sonnet-5-5 0.8-1.1 / 2.5 s; opus-5-5 2.2 / 3.9 s; opus-5-5 with speed fast 1.2 / 1.8 s.
+                                    # Sonnet and Opus lead with the strongest fact and drop the bank's concession lines; Haiku keeps them.
+  speed: fast             # fast = Opus fast mode (research preview, Opus 5.5 / 5 / 4.8 only, twice the price); ignored for Haiku and Sonnet
+  fallback_model: claude-sonnet-5-5 # backup for the rest of the session when the live model refuses, is rate limited or times out before the first token; its cache is warmed at startup too. Empty = fall back to standard speed only
+  offline_model: claude-opus-5-5    # used by `brief` and `bank`
+  max_cues: 7             # bullets kept per answer; the panel has room for 7 two-line cues
+  max_tokens: 700         # per answer; Opus thinks before the cues and that counts here, so the app uses at least 1500 for Opus
+  timeout_s: 10
+  fallback_cues:         # shown when live cues fail and nothing in the bank matches
+    - Restate the question in your own words and confirm the scope.
+    - "Locate it: which chapter, table or experiment addresses this."
+    - Give the result first, then the evidence and the numbers behind it.
+  bank_threshold: 0.80   # a bank question this similar (minus 0.08) is handed to Claude as guidance; at or above it, instant_prepared shows it at once. Calibrated 2026-11-14: paraphrases median 0.87, sibling questions 90th pct 0.80
+
+retrieval:
+  embedding_model: BAAI/bge-small-en-v1.5
+  top_k: 6
+  chunk_chars: 1800
+  chunk_overlap: 250
+
+panel:
+  position: bottom-right  # default corner; the panel remembers where you drag it
+  width: 600
+  height: 810            # 1.5x the original 540; set smaller on the laptop screen alone
+  font_size: 15            # cue size in points; the line grid scales with it
+  opacity: 0.92            # resting alpha; the panel goes fully opaque while hearing or answering
+  show_question: true     # one dim line with the question that was heard
+  history: 3              # previous answers kept below the current one, newest first; 0 = replace as before
+  instant_prepared: false # true = a strong prepared-answer match is shown at once and swapped for live cues (text changes under your eyes)
+  dim_after_s: 90         # dim the panel after this long without committee speech; brightens on the next voice

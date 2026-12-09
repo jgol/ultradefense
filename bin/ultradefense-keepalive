@@ -1,0 +1,10 @@
+#!/bin/sh
+# Runs the copilot and restarts it within 2 seconds if it crashes. Closing the panel (clean exit) stops the loop.
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
+while :; do
+  "$HERE/.venv/bin/python" -m ultradefense run "$@"
+  code=$?
+  [ "$code" -eq 0 ] && exit 0
+  echo "ultradefense exited with code $code; restarting in 2s (Ctrl-C to stop)"
+  sleep 2
+done

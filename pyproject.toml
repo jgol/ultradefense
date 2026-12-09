@@ -1,0 +1,24 @@
+[project]
+name = "ultradefense"
+version = "0.1.0"
+description = "Defense copilot: taps system audio, transcribes on device, answers from a curated praxis corpus"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "anthropic>=1.0",
+  "numpy",
+  "mlx-whisper",
+  "catap",
+  "onnxruntime",
+  "fastembed",
+  "soxr",
+  "sounddevice",
+  "pyobjc-framework-Cocoa",
+  "pynput",
+  "python-dotenv",
+  "pymupdf",
+  "python-docx",
+  "pyyaml",
+]
+
+[tool.uv]
+package = false

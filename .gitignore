@@ -1,0 +1,18 @@
+# praxis content, indexes, audio, secrets: never leave this machine
+corpus/
+data/
+*.db
+*.sqlite
+*.wav
+*.aiff
+*.m4a
+.env
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# model downloads and caches
+models/
+.cache/
+.DS_Store
